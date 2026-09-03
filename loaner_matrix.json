@@ -1,8 +1,8 @@
 {
   "_comment": "Official RSI Loaner Ship Matrix — auto-updated by update_loaner_matrix.py",
   "_source": "https://support.robertsspaceindustries.com/hc/en-us/articles/360003093114-Loaner-Ship-Matrix",
-  "_rsi_updated": "2026-06-18T16:30:08Z",
-  "_bot_updated": "2026-06-18",
+  "_rsi_updated": "2026-08-26T18:35:10Z",
+  "_bot_updated": "2026-09-03",
   "_note": "Multiple loaners listed where RSI assigns more than one. First entry is the primary flyable ship.",
   "600i explorer and executive": [
     "Cyclone"
@@ -11,7 +11,6 @@
     "85x"
   ],
   "arrastra": [
-    "Prospector",
     "Mole",
     "Arrow"
   ],
@@ -24,7 +23,7 @@
     "URSA Rover"
   ],
   "centurion": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "constellation andromeda": [
     "P-52 Merlin"
@@ -45,13 +44,13 @@
     "Constellation Andromeda"
   ],
   "csv-sm": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "cyclone variants": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "dragonfly": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "e1 spirit": [
     "A1 Spirit"
@@ -65,7 +64,7 @@
     "Reliant Kore"
   ],
   "fury variants": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "g12 variants": [
     "Lynx"
@@ -114,7 +113,7 @@
     "Vanguard Hoplite"
   ],
   "lynx": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "mantis": [
     "Guardian QI"
@@ -124,27 +123,24 @@
     "Defender",
     "Hercules C2"
   ],
-  "mole": [
-    "Prospector"
-  ],
   "mpuv-tractor": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "mxc": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "mule": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "nautilus": [
     "Polaris",
     "Avenger Titan"
   ],
   "nova": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "nox": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "odin": [
     "Idris-P"
@@ -154,7 +150,6 @@
     "Reliant Kore"
   ],
   "orion": [
-    "Prospector",
     "Mole"
   ],
   "pioneer": [
@@ -162,10 +157,10 @@
     "Nomad"
   ],
   "pitbull": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "pulse (+ lx)": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "ranger cv": [
     "Cyclone"
@@ -176,26 +171,26 @@
   "ranger tr": [
     "Cyclone TR"
   ],
-  "redeemer": [
-    "Arrow"
-  ],
   "srv": [
-    "Aurora LN"
+    "Mustang Alpha"
+  ],
+  "s-65 stingray": [
+    "Starfarer"
   ],
   "storm variants": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "stv": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "utv": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "vulcan": [
     "Starfarer"
   ],
   "x1 (+ velocity, force)": [
-    "Aurora MR"
+    "Mustang Alpha"
   ],
   "zeus mk ii mr": [
     "Zeus Mk II ES"
