@@ -1916,7 +1916,10 @@ function lsJSON(key, fallback) {
 
 // ── Session export / share ──
 // ── Hangar Panel (v2 bot export) ──────────────────────────────────────────────
+// Last hangar drawn, so it can be redrawn once ship_cards.json arrives.
+var _lastHangar = null;
 function renderHangarPanel(handle, hangar) {
+  _lastHangar = [handle, hangar];
   const panel = document.getElementById('hangar-panel');
   if (!panel) return;
 
@@ -2296,6 +2299,20 @@ document.getElementById('tab-nav').addEventListener('click', e => {
   btn.classList.add('active');
   document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
 });
+
+// ── Hangar-only data (e.g. the SC Hangar Grabber bookmarklet) ──
+// The hangar panel lives inside the dashboard, which renderDashboard() only
+// reveals when there are sessions. With hangar data and no sessions, open the
+// dashboard straight onto the Hangar tab instead of leaving the drop screen up.
+function showHangarOnly(handle) {
+  if (!allSessions.length) {
+    dropZone.style.display  = 'none';
+    dashboard.style.display = 'block';
+    document.getElementById('player-handle-link').textContent = handle ? `— ${handle} ` : '';
+    document.getElementById('dash-meta').textContent = ' · hangar only';
+  }
+  document.querySelector('.tab-btn[data-tab="hangar"]')?.click();
+}
 
 // ── Manufacturer logo map (by display name AND by RSI code) ──
 const L = './assets/logos/';
@@ -2778,6 +2795,8 @@ async function autoLoadShipCards() {
       shipCards = data;
       buildShipCardIndex(data);
       console.log(`[analyzer] Auto-loaded ship_cards.json — ${Object.keys(data).length} ships`);
+      // A hangar handed over before the cards loaded was drawn without details.
+      if (_lastHangar) renderHangarPanel(..._lastHangar);
     }
   } catch (_) { /* silently ignore */ }
 }
@@ -3071,6 +3090,7 @@ function findShipCard(shipName) {
     }
 
     if (sessions.length) renderDashboard(sessions);
+    else if (data.version >= 2 && data.hangar) showHangarOnly(data.handle);
 
   } catch (e) {
     console.warn('[analyzer] Could not parse extension handoff data:', e);
@@ -3132,6 +3152,7 @@ function processFiles(files) {
           }
 
           if (sessions.length) renderDashboard(sessions);
+          else if (data.version >= 2 && data.hangar) showHangarOnly(data.handle);
           loadedFromExport = true;
           return;
         }
