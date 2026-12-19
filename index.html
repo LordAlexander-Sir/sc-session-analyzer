@@ -685,6 +685,14 @@ header::after {
 .refinery-row { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
 .ref-badge { background:var(--gold-dim); border:1px solid rgba(255,208,48,0.2); border-radius:4px; padding:5px 12px; font-size:11px; color:var(--gold); font-weight:600; letter-spacing:.04em; }
 
+.tel-tbl td { vertical-align:top; }
+.tel-loc  { font-size:11px; color:var(--text); }
+.tel-loc small { color:var(--text-dim); font-size:10px; }
+.tel-up   { color:var(--green); font-variant-numeric:tabular-nums; }
+.tel-down { color:var(--red, #e05555); font-variant-numeric:tabular-nums; }
+.tel-hint { font-size:12px; color:var(--text-dim); line-height:1.6; padding:6px 2px; }
+.tel-hint code { font-size:11px; }
+
 /* ── TOOLTIP ── */
 #tooltip { position:fixed; background:var(--text-bright); border-radius:4px; padding:6px 12px; font-family:'Consolas','Courier New',monospace; font-size:11px; color:var(--surface); pointer-events:none; white-space:nowrap; z-index:9998; display:none; box-shadow:var(--shadow-md); }
 
@@ -1583,6 +1591,7 @@ body::after {
   <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">
     Drop <strong>.log files</strong> from Star Citizen, or a <strong style="color:var(--green)">shared export .json</strong> from another pilot
     &nbsp;·&nbsp; Also drop <strong>mission_pools.json</strong> to enable the Blueprint Pools tracker
+    &nbsp;·&nbsp; Drop <strong style="color:var(--cyan)">sc-telemetry .jsonl</strong> files to stamp sessions with location, ship and aUEC
   </div>
 
   <div class="tut-steps">
@@ -1615,7 +1624,7 @@ body::after {
 
   <div class="tut-or">— or —</div>
   <button class="btn" onclick="document.getElementById('file-input').click()">Browse Files</button>
-  <input type="file" id="file-input" accept=".log,.json" multiple>
+  <input type="file" id="file-input" accept=".log,.json,.jsonl" multiple>
 </div>
 
 <div id="dashboard">
@@ -1801,6 +1810,10 @@ body::after {
       <div class="panel-hd">⛏ Mining Summary</div>
       <div class="mineral-grid" id="mineral-grid"></div>
       <div class="refinery-row" id="refinery-row"></div>
+    </div>
+    <div class="panel" id="telemetry-panel">
+      <div class="panel-hd">📡 Session Telemetry <span style="font-size:10px;font-weight:400;color:var(--text-dim);margin-left:8px;letter-spacing:0">(from the game's official telemetry, stays on your PC)</span></div>
+      <div id="telemetry-body"></div>
     </div>
   </div>
 
@@ -2243,7 +2256,8 @@ function exportSessionData() {
     version:      1,
     exportedAt:   new Date().toISOString(),
     handle,
-    sessions: allSessions.map(s => ({
+    // Telemetry is left out on purpose: CIG's licence keeps it on the player's PC.
+    sessions: allSessions.map(({ telemetry, ...s }) => ({
       ...s,
       startDate:       s.startDate instanceof Date ? s.startDate.toISOString() : s.startDate,
       unknownMissions: [...(s.unknownMissions instanceof Set ? s.unknownMissions : new Set())],
@@ -2764,6 +2778,82 @@ function parseLog(text, filename) {
   };
 }
 
+// ── Official game telemetry (Star Citizen 5.0+) ──
+// The game streams telemetry over gRPC on 127.0.0.1, which a web page can't
+// read. SC Profile Manager's Telemetry page reads it on the player's PC and
+// writes a small .jsonl file of changes (Documents\SC Telemetry). Per CIG's Developer
+// Terms the data stays on the player's PC: it is only shown here, never sent
+// anywhere and never included in shared exports.
+//   {"type":"sc-telemetry-log","version":1,...}            header
+//   {"t":ms,"loc":[..],"jur":"..","uec":n,"ship":"..","mode":"mining|scanning|..","contract":".."}  state change
+//   {"t":ms,"event":"spawn|dead|enter_seat|leave_seat|respawn|downed"}
+//   {"t":ms,"module":1|2|3,"via":"js2_button5"}   opt-in: a mining module bind pressed
+let telemetryRecords = [];   // state records from every dropped .jsonl, sorted by t
+
+function parseTelemetryLog(text, filename) {
+  const lines = text.split(/\r?\n/);
+  let header = null;
+  try { header = JSON.parse(lines[0]); } catch (e) { /* not ours */ }
+  if (!header || header.type !== 'sc-telemetry-log') {
+    console.warn(`[analyzer] ${filename} is not an SC Profile Manager telemetry file`);
+    return null;
+  }
+  const recs = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i]) continue;
+    try {
+      const r = JSON.parse(lines[i]);
+      if (typeof r.t === 'number' && !r.event) recs.push(r);
+    } catch (e) { /* a line cut short when the game or PC stopped */ }
+  }
+  console.log(`[analyzer] Loaded telemetry ${filename}: ${recs.length} records`);
+  return recs;
+}
+
+function addTelemetryRecords(recs) {
+  const seen = new Set(telemetryRecords.map(r => r.t));
+  recs.forEach(r => { if (!seen.has(r.t)) { seen.add(r.t); telemetryRecords.push(r); } });
+  telemetryRecords.sort((a, b) => a.t - b.t);
+}
+
+function telemetryPlace(r) {
+  const loc = Array.isArray(r.loc) ? r.loc : [];
+  // Outermost first; show the two innermost names, e.g. "Hurston › Aberdeen"
+  return loc.slice(-2).join(' › ') || null;
+}
+
+// Adds s.telemetry to each session whose time range has telemetry records.
+function stampTelemetry(sessions) {
+  sessions.forEach(s => {
+    delete s.telemetry;
+    const start = s.startMs, end = s.startMs + s.durMs;
+    const inRange = telemetryRecords.filter(r => r.t >= start && r.t <= end);
+    const recs = inRange.filter(r => !r.module);
+    const modules = {};
+    inRange.filter(r => r.module).forEach(r => { modules[r.module] = (modules[r.module] || 0) + 1; });
+    if (!recs.length) return;
+    const locMs = {}, modeMs = {}, ships = [], contracts = [];
+    let uecStart = null, uecEnd = null;
+    recs.forEach((r, i) => {
+      const until = i + 1 < recs.length ? recs[i + 1].t : end;
+      const place = telemetryPlace(r);
+      if (place) locMs[place] = (locMs[place] || 0) + Math.max(0, until - r.t);
+      // A MOLE's mining turret reports "combat" mode, so a seat named for mining counts as mining too.
+      const mode = r.mode === 'mining' || /mining/i.test(r.seat || '') ? 'mining' : r.mode;
+      if (mode) modeMs[mode] = (modeMs[mode] || 0) + Math.max(0, until - r.t);
+      if (r.ship && !ships.includes(r.ship)) ships.push(r.ship);
+      if (r.contract && !contracts.includes(r.contract)) contracts.push(r.contract);
+      if (typeof r.uec === 'number') { if (uecStart === null) uecStart = r.uec; uecEnd = r.uec; }
+    });
+    s.telemetry = {
+      records:   recs.length,
+      locations: Object.entries(locMs).sort((a, b) => b[1] - a[1]).map(([name, ms]) => ({ name, ms })),
+      ships, contracts, uecStart, uecEnd, modeMs, modules,
+      uecDelta:  uecStart === null ? null : uecEnd - uecStart,
+    };
+  });
+}
+
 let missionPools = null;   // loaded from mission_pools.json
 let shipCards    = null;   // loaded from ship_cards.json
 let allSessions  = [];
@@ -3100,8 +3190,9 @@ function findShipCard(shipName) {
 function processFiles(files) {
   const logs  = files.filter(f => f.name.toLowerCase().endsWith('.log'));
   const jsons = files.filter(f => f.name.toLowerCase().endsWith('.json'));
+  const tels  = files.filter(f => f.name.toLowerCase().endsWith('.jsonl'));
 
-  if (!logs.length && !jsons.length) { alert('No .log or .json files found.'); return; }
+  if (!logs.length && !jsons.length && !tels.length) { alert('No .log, .json or .jsonl files found.'); return; }
 
   // Read all files in parallel (logs + optional JSON data files)
   const allReads = [
@@ -3117,9 +3208,21 @@ function processFiles(files) {
       r.onerror = () => res(null);
       r.readAsText(f);
     })),
+    ...tels.map(f => new Promise(res => {
+      const r = new FileReader();
+      r.onload  = e => res({ type: 'tel', text: e.target.result, filename: f.name });
+      r.onerror = () => res(null);
+      r.readAsText(f);
+    })),
   ];
 
   Promise.all(allReads).then(results => {
+    // ── Telemetry logs from the local helper ──
+    results.filter(r => r && r.type === 'tel').forEach(({ text, filename }) => {
+      const recs = parseTelemetryLog(text, filename);
+      if (recs) addTelemetryRecords(recs);
+    });
+
     // ── Handle JSON data files ──
     let loadedFromExport = false;
     results.filter(r => r && r.type === 'json').forEach(({ text, filename }) => {
@@ -3182,8 +3285,9 @@ function processFiles(files) {
 
     // ── Handle log files ──
     if (!logs.length) {
-      // Only JSON files were dropped — re-render pools if dashboard is already showing
-      if (allSessions.length) rerenderFn();
+      // Only JSON/telemetry files were dropped — re-render if dashboard is already showing
+      if (allSessions.length) { stampTelemetry(allSessions); rerenderFn(); }
+      else if (tels.length && !jsons.length) alert('Telemetry loaded. Now drop the Game.log files from the same sessions.');
       return;
     }
 
@@ -3200,6 +3304,7 @@ function processFiles(files) {
       seen.add(s.startMs);
       return true;
     });
+    stampTelemetry(unique);
     renderDashboard(unique);
 
     // Async wiki enrichment for unknown scrip types
@@ -3428,6 +3533,7 @@ function renderDashboard(_sessions) {
     renderMissionTypes(sessions);
     renderCombat(sessions);
     renderMining(sessions);
+    renderTelemetry(sessions);
     renderParty(allSessions);   // always all-time, like blueprints
     renderMissionPools();
     renderHardware();
@@ -3917,6 +4023,42 @@ function renderDashboard(_sessions) {
       document.getElementById('mineral-grid').innerHTML = '<div class="empty">No mining data in the selected sessions.</div>';
       document.getElementById('refinery-row').innerHTML = '';
     }
+  }
+
+  // ── Session telemetry (official game telemetry, via the local helper) ──
+  function renderTelemetry(sessions) {
+    const body = document.getElementById('telemetry-body');
+    const withTel = sessions.filter(s => s.telemetry);
+    if (!withTel.length) {
+      body.innerHTML = `<div class="tel-hint">
+        No telemetry for these sessions. Star Citizen 5.0 can share live telemetry with apps on your own PC.
+        Turn on recording on the <strong>Telemetry</strong> page of <a href="https://github.com/LordAlexander-Sir/sc-profile-manager" target="_blank" rel="noopener" style="color:var(--cyan)">SC Profile Manager</a>
+        while you play and it saves your location, ship, mining mode, aUEC balance and tracked contract to <code>Documents\\SC Telemetry</code>. Drop those <code>.jsonl</code> files here with your
+        Game.log files to stamp each session. Nothing is uploaded: the files stay on your PC and are never included in shared exports.
+      </div>`;
+      return;
+    }
+    const fmtUec = n => (n > 0 ? '+' : '') + n.toLocaleString('en-US') + ' aUEC';
+    const rows = [...withTel].reverse().map(s => {
+      const t = s.telemetry;
+      const locs = t.locations.slice(0, 3).map(l =>
+        `<div class="tel-loc">${esc(l.name)} <small>${fmtDur(l.ms)}</small></div>`).join('')
+        + (t.locations.length > 3 ? `<div class="tel-loc"><small>+${t.locations.length - 3} more</small></div>` : '');
+      const delta = t.uecDelta == null ? '—'
+        : `<span class="${t.uecDelta >= 0 ? 'tel-up' : 'tel-down'}" title="${t.uecStart.toLocaleString('en-US')} → ${t.uecEnd.toLocaleString('en-US')}">${fmtUec(t.uecDelta)}</span>`;
+      return `<tr>
+        <td class="td-date">${fmtDate(s.startDate)}</td>
+        <td class="td-mining">${s.isMining ? '⛏' : ''}</td>
+        <td class="td-ships">${esc(t.ships.join(', ') || '—')}</td>
+        <td>${locs || '—'}</td>
+        <td class="tel-loc" title="Time in the seat's mining / scanning mode">${t.modeMs.mining ? '⛏ ' + fmtDur(t.modeMs.mining) : '—'}${t.modeMs.scanning ? `<br><small>scan ${fmtDur(t.modeMs.scanning)}</small>` : ''}${Object.keys(t.modules).length ? `<br><small title="Mining module binds pressed (stick buttons only)">modules ${Object.entries(t.modules).sort().map(([k, v]) => `#${k}×${v}`).join(' ')}</small>` : ''}</td>
+        <td>${delta}</td>
+        <td class="tel-loc">${esc(t.contracts.join(', ') || '—')}</td>
+      </tr>`;
+    }).join('');
+    body.innerHTML = `<div style="overflow-x:auto"><table class="session-tbl tel-tbl">
+      <thead><tr><th>Date</th><th>⛏</th><th>Ship</th><th>Where (time spent)</th><th>Mining mode</th><th title="Net change in your balance, including fees and purchases">aUEC change</th><th>Tracked contract</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
   }
 
   // ── Hardware Specs (from most recent session that has hw data) ──
