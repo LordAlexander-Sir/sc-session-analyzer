@@ -285,6 +285,34 @@ header::after {
   letter-spacing: .02em;
 }
 
+/* ── APP DOWNLOAD ── */
+.app-card {
+  display: flex;
+  align-items: center;
+  gap: 16px 28px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-left: 3px solid var(--green);
+  border-radius: 8px;
+  padding: 18px 22px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-sm);
+}
+.app-info { flex: 1; min-width: 0; }
+.app-title { font-weight: 800; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-bright); margin-bottom: 4px; }
+.app-desc, .app-help { font-size: 13px; line-height: 1.6; color: var(--text); }
+.app-help { margin-top: 8px; }
+.app-help summary { cursor: pointer; color: var(--cyan); font-weight: 600; }
+.app-help p { margin-top: 6px; }
+.app-help a { color: var(--cyan); }
+.app-get { text-align: center; flex-shrink: 0; }
+.app-get .btn { margin-top: 0; padding: 13px 26px; font-size: 13px; text-decoration: none; background: var(--cyan); color: #fff; }
+[data-theme="dark"] .app-get .btn { color: #04101c; }
+.app-get .btn:hover { color: #fff; filter: brightness(1.12); }
+[data-theme="dark"] .app-get .btn:hover { color: #04101c; }
+.app-note { font-size: 12px; color: var(--text-dim); margin-top: 7px; }
+@media(max-width:640px){.app-card{flex-direction:column;align-items:stretch}}
+
 /* ── DROP ZONE ── */
 #drop-zone {
   border: 1px solid var(--border2);
@@ -1573,6 +1601,24 @@ body::after {
   <span>ZERO EXTERNAL CONNECTIONS — log data is processed entirely in your browser. Nothing is transmitted, stored, or logged anywhere. Close the tab to clear everything.</span>
 </div>
 
+<!-- App download: these links always give the newest release, so they never need editing -->
+<div class="app-card" id="app">
+  <div class="app-info">
+    <div class="app-title">SC Profile Manager</div>
+    <div class="app-desc">A free Windows app for Star Citizen. Back up and edit your controls, and see your ship, missions and map live while you play.</div>
+    <details class="app-help">
+      <summary>Windows shows a warning?</summary>
+      <p>The app isn't signed, so Windows may say <strong>&ldquo;Windows protected your PC&rdquo;</strong> the first time you open it. Click <strong>More info</strong>, then <strong>Run anyway</strong>. If your browser holds the download back, choose <strong>Keep</strong>.</p>
+      <p>There is nothing to install: save the file anywhere and open it. Later versions come through <strong>Check for updates</strong> inside the app.</p>
+      <p>Have Python and prefer to run it that way? <a href="https://github.com/LordAlexander-Sir/sc-session-analyzer/releases/latest/download/SCProfileManager.zip">Get the .zip</a> and open <strong>run.bat</strong>.</p>
+    </details>
+  </div>
+  <div class="app-get">
+    <a class="btn" href="https://github.com/LordAlexander-Sir/sc-session-analyzer/releases/latest/download/SCProfileManager.exe">⬇ Download the app</a>
+    <div class="app-note">Windows PC &nbsp;·&nbsp; about 22 MB</div>
+  </div>
+</div>
+
 <div id="drop-zone">
   <div class="dz-corner tl"></div>
   <div class="dz-corner tr"></div>
@@ -2278,6 +2324,7 @@ function exportBlueprintList() {
 const dropZone  = document.getElementById('drop-zone');
 const fileInput = document.getElementById('file-input');
 const dashboard = document.getElementById('dashboard');
+const appCard   = document.getElementById('app');
 const tooltip   = document.getElementById('tooltip');
 
 dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
@@ -2287,6 +2334,7 @@ fileInput.addEventListener('change', e => processFiles([...e.target.files]));
 document.getElementById('reset-btn').addEventListener('click', () => {
   dashboard.style.display = 'none';
   dropZone.style.display  = 'block';
+  appCard.style.display   = '';
   fileInput.value = '';
 });
 
@@ -2307,6 +2355,7 @@ document.getElementById('tab-nav').addEventListener('click', e => {
 function showHangarOnly(handle) {
   if (!allSessions.length) {
     dropZone.style.display  = 'none';
+    appCard.style.display   = 'none';
     dashboard.style.display = 'block';
     document.getElementById('player-handle-link').textContent = handle ? `— ${handle} ` : '';
     document.getElementById('dash-meta').textContent = ' · hangar only';
@@ -3215,6 +3264,7 @@ function processFiles(files) {
 function renderDashboard(_sessions) {
   allSessions = _sessions;  // update module-level so autoLoad/processFiles can read it
   dropZone.style.display  = 'none';
+  appCard.style.display   = 'none';
   dashboard.style.display = 'block';
 
   // ── Player handle — use the most recent session's handle (handles can change) ──
